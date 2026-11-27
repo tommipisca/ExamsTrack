@@ -13,7 +13,10 @@
 set -euo pipefail
 
 dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-bundle="${DARWIN_SDK_BUNDLE:-$HOME/.swiftpm/swift-sdks/darwin.artifactbundle}"
+# Darwin SDK built by `xtool setup`: xtool 2.x keeps it in ~/.config/xtool/darwin.xtoolsdk,
+# xtool 1.x in ~/.swiftpm/swift-sdks/darwin.artifactbundle. DARWIN_SDK_BUNDLE overrides both.
+bundle="${DARWIN_SDK_BUNDLE:-$HOME/.config/xtool/darwin.xtoolsdk}"
+[ -n "${DARWIN_SDK_BUNDLE:-}" ] || [ -d "$bundle" ] || bundle="$HOME/.swiftpm/swift-sdks/darwin.artifactbundle"
 
 find_processor() {
     if [ -n "${APPINTENTS_PROCESSOR:-}" ]; then
@@ -29,12 +32,18 @@ processor="$(find_processor)"
 product="$(awk '/^product:/ {print $2}' "$dir/xtool.yml")"
 bundle_id="$(awk '/^bundleID:/ {print $2}' "$dir/xtool.yml")"
 app="$dir/xtool/$product.app"
-intermediates="$dir/.build/out/Intermediates.noindex/$product.build/Debug-iphoneos"
+# Build intermediates: xtool 2.x writes them to xtool/.xtool-tmp/DerivedData, xtool 1.x to .build/out.
+intermediates="$dir/xtool/.xtool-tmp/DerivedData/Intermediates.noindex/$product.build/Debug-iphoneos"
+[ -d "$intermediates" ] || intermediates="$dir/.build/out/Intermediates.noindex/$product.build/Debug-iphoneos"
 
 [ -d "$app" ] || { echo "appintents: $app not found, build first with 'xtool dev build'." >&2; exit 1; }
 [ -d "$bundle" ] || { echo "appintents: iOS SDK not found in $bundle, run 'xtool setup' first." >&2; exit 1; }
 
-sdk="$(ls -d "$bundle"/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS[0-9]*.sdk | sort -V | tail -1)"
+# The iOS SDK sits under Developer/ (xtool 1.x) or Xcode.app/Contents/Developer/ (xtool 2.x).
+sdk="$(ls -d "$bundle"/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS[0-9]*.sdk \
+    "$bundle"/Xcode.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS[0-9]*.sdk 2>/dev/null \
+    | sort -V | tail -1 || true)"
+[ -n "$sdk" ] || { echo "appintents: iOS SDK not found in $bundle, run 'xtool setup' first." >&2; exit 1; }
 xcode_build="$(grep -A1 ProductBuildVersion "$bundle/Xcode.app/Contents/version.plist" | sed -n 's:.*<string>\(.*\)</string>.*:\1:p')"
 deployment="$(sed -n 's/.*\.iOS(\.v\([0-9]*\)).*/\1.0/p' "$dir/Package.swift" | head -1)"
 

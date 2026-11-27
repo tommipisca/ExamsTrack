@@ -72,7 +72,7 @@ Both versions read and write the same sync file, so data stays aligned across iP
 
 ## Getting started
 
-The only thing to install is [xtool](https://github.com/xtool-org/xtool), set up with `xtool setup` and an Apple ID. A free account works, but it needs the patched build described in [Patched xtool](#patched-xtool). You also need an iPhone or iPad connected via USB.
+The only thing to install is [xtool](https://github.com/xtool-org/xtool), set up with `xtool setup` and an Apple ID. A free account works with xtool 2.0.0-beta.2 or later, see [xtool version](#xtool-version). You also need an iPhone or iPad connected via USB.
 
 ```bash
 # 1. Clone the repository
@@ -98,28 +98,13 @@ Xcode generates `Metadata.appintents`, the file iOS reads to find an app's App I
 
 `scripts/appintents.sh` generates the metadata for the app and for every extension listed in `xtool.yml`. It uses [re-appintentsmetadataprocessor](https://codeberg.org/viraptor/re-appintentsmetadataprocessor), an open-source reimplementation of Apple's tool. A prebuilt Linux x86_64 binary is included in [`tools/appintentsmetadataprocessor`](tools/appintentsmetadataprocessor), together with instructions for building it on other platforms.
 
-### Patched xtool
+### xtool version
 
-The widgets read the app's data through an App Group. Upstream xtool marks the App Group capability as unavailable on free accounts (`isFree: false`) and drops the entitlement while signing. The widget then fails with `client is not entitled` and stays empty. Apple actually accepts one App Group on a free account, so [`tools/xtool/app-groups-free-account.patch`](tools/xtool/app-groups-free-account.patch) changes a single line in `Sources/XKit/DeveloperServices/App IDs/Entitlements/DeveloperServicesCapability.swift`:
-
-```diff
- extension AppGroupEntitlement: EntitlementWithCapability {
-     var capability: DeveloperServicesCapability {
--        DeveloperServicesCapability(.appGroups, isFree: false)
-+        DeveloperServicesCapability(.appGroups, isFree: true)
-     }
- }
-```
-
-The patch was used with xtool 1.21.0 and still applies to 1.24.0. To build a patched AppImage (requires Docker):
+Use xtool **2.0.0-beta.2 or later**. The widgets read the app's data through an App Group, and xtool 2.0 is the first release that requests one App Group on free accounts ([xtool#284](https://github.com/xtool-org/xtool/pull/284)). Earlier releases drop the entitlement while signing, so the widget fails with `client is not entitled` and stays empty. Releases before 1.24.0 also can no longer sign in with an Apple ID: Apple's authentication server answers HTTP 503.
 
 ```bash
-scripts/build-xtool.sh          # or: scripts/build-xtool.sh 1.24.0
-ln -sf "$PWD/xtool-1.21.0-appgroups.AppImage" ~/.local/bin/xtool
-xtool --version                 # 1.21.0-appgroups
+xtool --version                 # 2.0.0-beta.2 or later
 ```
-
-With a paid Apple account the patch is not needed.
 
 > [!NOTE]
 > xtool adds an `XTL-<team ID>.` prefix to bundle IDs when signing, which also renames the App Group. The app derives the real group name from its running bundle ID (see `ExamsCore/Sources/ExamsCore/AppGroup.swift`).
@@ -147,11 +132,9 @@ ExamsTrack/
 │   └── Tests/ExamsCoreTests/
 ├── scripts/
 │   ├── install.sh           # Build + App Intents metadata + install (use instead of `xtool dev`)
-│   ├── appintents.sh        # Generates Metadata.appintents for the app and the widget
-│   └── build-xtool.sh       # Builds xtool with the App Group patch
+│   └── appintents.sh        # Generates Metadata.appintents for the app and the widget
 ├── tools/
-│   ├── appintentsmetadataprocessor/  # Prebuilt metadata generator (Linux x86_64)
-│   └── xtool/               # xtool patch for App Groups on free accounts
+│   └── appintentsmetadataprocessor/  # Prebuilt metadata generator (Linux x86_64)
 ├── Package.swift            # SwiftPM manifest (app + widget targets)
 ├── desktop/                 # Windows app (Electron), see desktop/README.md
 ├── xtool.yml                # xtool config: bundle IDs, plists, entitlements, icon
@@ -166,7 +149,7 @@ ExamsTrack/
 ExamsTrack is an independent personal project. It is not affiliated with, endorsed by or sponsored by Apple Inc. or Microsoft Corporation. Apple, iPhone, iPad, iOS, iPadOS, iCloud, Xcode and Swift are trademarks of Apple Inc. Windows is a trademark of Microsoft Corporation.
 
 - **No Apple software is included.** This repository contains no Apple SDK, Xcode component or signed app. `xtool setup` builds the iOS SDK on your machine from an `Xcode.xip` that you download from Apple yourself. By downloading Xcode you accept Apple's license terms, including any limits on where the SDK may be used. Make sure your use complies with them.
-- **Apple developer services.** xtool talks to Apple's developer services the way Xcode does, and the [patch](tools/xtool/app-groups-free-account.patch) only asks those services for a capability that Apple then grants or refuses. You build, sign and install the app with your own Apple ID. You are responsible for complying with the Apple Developer Agreement and any other terms you have accepted.
+- **Apple developer services.** xtool talks to Apple's developer services the way Xcode does. You build, sign and install the app with your own Apple ID. You are responsible for complying with the Apple Developer Agreement and any other terms you have accepted.
 - **No app distribution.** No prebuilt or signed iOS app is distributed. Apps signed with a free account are meant to be installed on your own devices.
 - **Third-party tools.** [xtool](https://github.com/xtool-org/xtool) and [re-appintentsmetadataprocessor](https://codeberg.org/viraptor/re-appintentsmetadataprocessor) are independent projects released under the MIT license by their authors.
 - **No warranty.** The software is provided "as is", without warranty of any kind, as stated in the [license](LICENSE). Keep backups of your data.
